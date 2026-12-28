@@ -105,8 +105,16 @@ function builder(){
   const tabs=el('div','',{class:'tabs'},null);app.insertBefore(tabs,grid);
   const up=el('div','',{class:'grid',hidden:''},app);let cur=grid;
   el('p','Tempel tautan langsung ke file, atau tautan Google Drive untuk foto (akses: siapa saja yang memiliki link).',{class:'soft full'},up);
-  const tombolTab=[['Data acara',grid],['Unggahan',up]].map(([n,g],i)=>{const b=el('button',n,{type:'button','aria-pressed':String(!i)},tabs);
-    b.onclick=()=>{grid.hidden=g!==grid;up.hidden=g!==up;tombolTab.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};return b});
+  const tx=el('div','',{hidden:''},app);
+  const teks=el('textarea','',{rows:14,placeholder:'Tempel data undangan di sini'},el('label','Teks data undangan',{},tx));
+  const isi=el('button','Isi formulir',{type:'button'},tx),hasil=el('p','',{class:'soft',role:'status'},tx);
+  isi.onclick=()=>{const o=bacaTeks(teks.value),ada=Object.keys(o).filter(k=>inputs[k]&&o[k]);
+    for(const k of ada)inputs[k].value=o[k];
+    if(ada.length)inputs.pria.dispatchEvent(new Event('input',{bubbles:true}));
+    hasil.textContent=ada.length?`${ada.length} kolom terisi. Periksa di tab Data acara; kolom lain tidak diubah.`:'Tidak ada data yang dikenali. Gunakan format "Nama Lengkap Pria : ...".'};
+  const panel=[grid,up,tx];
+  const tombolTab=[['Data acara',grid],['Unggahan',up],['Isi dari teks',tx]].map(([n,g],i)=>{const b=el('button',n,{type:'button','aria-pressed':String(!i)},tabs);
+    b.onclick=()=>{panel.forEach(x=>x.hidden=x!==g);tombolTab.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};return b});
   for(const [k,l,v,t=''] of F){
     if(k==='#'){cur=l.startsWith('Foto')?up:grid;el('h3',l,{},cur);continue}
     const area=t.includes('area'),lab=el('label',l,t.includes('full')||cur===up?{class:'full'}:{},cur);
@@ -140,6 +148,39 @@ function builder(){
 
 function tautan(u){const m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/);return m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w1600`:u}
 function img(src,alt,cls){src=tautan(src);const i=el('img','',{src,alt,loading:'lazy'});if(cls)i.className=cls;i.onerror=()=>i.remove();return i}
+// Membaca teks data undangan menjadi isian formulir
+function bacaTeks(teks){
+  const o={},bulan=['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+  const judul=[[/^(calon )?mempelai pria$/i,'P'],[/^(calon )?mempelai wanita$/i,'W'],[/^akad( nikah)?$/i,'A'],[/^resepsi$/i,'R'],
+    [/^turut mengundang.*$/i,'T'],[/^pihak (perempuan|wanita)$/i,'turutW'],[/^pihak (laki.?laki|pria)$/i,'turutP'],
+    [/^keterangan( tambahan)?$/i,'ket'],[/^(link|tautan) lokasi.*$/i,'maps'],[/^denah( lokasi)?$/i,'denah']];
+  let bagian='',akhir='';
+  const tambah=(k,v)=>{if(v)o[k]=o[k]?o[k]+'\n'+v:v;akhir=k};
+  for(const mentah of teks.split(/\r?\n/)){
+    const b=mentah.replace(/^[^\p{L}\p{N}]+/u,'').trim();
+    if(!b){akhir='';continue}
+    const j=judul.find(([r])=>r.test(b.replace(/\s*:$/,'')));
+    if(j){bagian=j[1];akhir='';continue}
+    if(['turutW','turutP','ket'].includes(bagian)){tambah(bagian,b);continue}
+    if(bagian==='denah'){tambah('denah',b.replace(/^\d+[.)]\s*/,''));continue}
+    const url=b.match(/https?:\/\/\S+/);
+    if(url&&(bagian==='maps'||/lokasi|maps/i.test(b))){o.maps=url[0];continue}
+    const m=b.match(/^([^:]+?)\s*:\s*(.*)$/);
+    if(!m){if(akhir)tambah(akhir,b);continue}
+    const [,label,v]=m,l=label.toLowerCase(),pr=bagian==='P'||/pria/.test(l),sfx=pr?'pria':'wanita',res=bagian==='R'||/resepsi/.test(l);
+    akhir='';
+    if(/nama lengkap/.test(l))o[sfx+'L']=v;
+    else if(/panggilan/.test(l))o[sfx]=v;
+    else if(/ortu|orang tua/.test(l))o[pr?'ortuP':'ortuW']=v;
+    else if(/tanggal/.test(l)){const t=v.match(/(\d{1,2})\s+([a-z]+)\s+(\d{4})/i),n=t?bulan.indexOf(t[2].toLowerCase())+1:0;
+      if(n)o[res?'tglR':'tanggal']=`${t[3]}-${String(n).padStart(2,'0')}-${t[1].padStart(2,'0')}`}
+    else if(/jam|waktu|pukul/.test(l)){const t=v.match(/(\d{1,2})[.:](\d{2})/);if(t)o[res?'jamR':'jam']=t[1].padStart(2,'0')+':'+t[2];
+      const z=v.match(/\b(WIB|WITA|WIT)\b/i);if(z)o.zona={WIB:'7',WITA:'8',WIT:'9'}[z[1].toUpperCase()]}
+    else if(/alamat|tempat/.test(l))tambah(res?'tempatR':'tempat',v);
+    else if(/whatsapp|^wa\b/.test(l))o.wa=v;
+  }
+  return o;
+}
 function unggah(k,i,wadah){
   const musik=k==='musik',banyak=k==='galeri',lab=el('label',musik?'Pilih file musik':'Pilih foto',{class:'full'},wadah);
   const f=el('input','',{type:'file',accept:musik?'audio/*':'image/*'},lab),st=el('span','',{class:'soft',role:'status'},lab);
