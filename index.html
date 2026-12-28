@@ -7,8 +7,7 @@
 <meta name="theme-color" content="#1f3a33">
 <link href="https://fonts.googleapis.com/css2?family=Amiri&family=Karla:wght@400;600&family=Marcellus&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#f6f8f5;--ink:#1f3a33;--soft:#5d716a;--line:#b59a63;--card:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#13241f;--ink:#eef1e8;--soft:#a9bab2;--line:#c4a970;--card:#1b302a}}
+:root{color-scheme:light;--bg:#fffdf7;--ink:#1f3a33;--soft:#5d716a;--line:#b59a63;--card:#fff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Karla,sans-serif}
 main{max-width:430px;margin:auto;padding:24px 20px 56px;text-align:center}
@@ -48,6 +47,8 @@ section{position:relative}section::before{content:"۞";position:absolute;top:-14
 .tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;margin:0;padding:7px}
 .tabs button[aria-pressed=false]{background:transparent;color:var(--ink)}
 .berlatar::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--latar) center/cover;opacity:.2}
+body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23c9a44c' stroke-opacity='.22'%3E%3Cpath d='M22 22h36v36H22zM40 14.5L65.500 40L40 65.500L14.500 40zM0 40h14.500M65.500 40H80M40 0v14.500M40 65.500V80'/%3E%3Ccircle cx='40' cy='40' r='9'/%3E%3C/svg%3E")}
+.arch>div,section,.form .grid{background-color:color-mix(in srgb,var(--bg) 82%,transparent)}
 </style></head><body><main id="app"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -103,6 +104,7 @@ function builder(){
   app.className='form';const grid=el('div','',{class:'grid'},app);const inputs={};
   const tabs=el('div','',{class:'tabs'},null);app.insertBefore(tabs,grid);
   const up=el('div','',{class:'grid',hidden:''},app);let cur=grid;
+  el('p','Tempel tautan langsung ke file, atau tautan Google Drive untuk foto (akses: siapa saja yang memiliki link).',{class:'soft full'},up);
   const tombolTab=[['Data acara',grid],['Unggahan',up]].map(([n,g],i)=>{const b=el('button',n,{type:'button','aria-pressed':String(!i)},tabs);
     b.onclick=()=>{grid.hidden=g!==grid;up.hidden=g!==up;tombolTab.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};return b});
   for(const [k,l,v,t=''] of F){
@@ -136,7 +138,8 @@ function builder(){
   };
 }
 
-function img(src,alt,cls){const i=el('img','',{src,alt,loading:'lazy'});if(cls)i.className=cls;i.onerror=()=>i.remove();return i}
+function tautan(u){const m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/);return m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w1600`:u}
+function img(src,alt,cls){src=tautan(src);const i=el('img','',{src,alt,loading:'lazy'});if(cls)i.className=cls;i.onerror=()=>i.remove();return i}
 function unggah(k,i,wadah){
   const musik=k==='musik',banyak=k==='galeri',lab=el('label',musik?'Pilih file musik':'Pilih foto',{class:'full'},wadah);
   const f=el('input','',{type:'file',accept:musik?'audio/*':'image/*'},lab),st=el('span','',{class:'soft',role:'status'},lab);
@@ -156,7 +159,7 @@ function unggah(k,i,wadah){
     f.disabled=false;f.value=''};
 }
 function invite(d){
-  if(d.bg){document.body.classList.add('berlatar');document.body.style.setProperty('--latar',`url("${d.bg.replace(/["\\\n]/g,'')}")`)}
+  if(d.bg){document.body.classList.add('berlatar');document.body.style.setProperty('--latar',`url("${tautan(d.bg).replace(/["\\\n]/g,'')}")`)}
   app.className='';
   const start=new Date(`${d.tanggal}T${d.jam}:00+0${[7,8,9].includes(+d.zona)?+d.zona:7}:00`);
   if(isNaN(start))throw 1;
