@@ -60,6 +60,7 @@ body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 [data-tema=marun] .arch{border-width:3px;border-style:double}
 main{overflow-x:clip}
 .hp{display:block;width:100%;max-width:320px;height:560px;margin:8px auto;border:8px solid var(--ink);border-radius:28px;background:var(--bg)}
+.mini{grid-column:1/-1}.mini img{width:72px;height:96px;object-fit:cover;margin:2px;border:1px solid var(--line)}.mini audio{width:100%}.mini span{display:block}
 </style></head><body><main id="app"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -201,8 +202,24 @@ function unggah(k,i,wadah){
   const musik=k==='musik',banyak=k==='galeri',lab=el('label',musik?'Pilih file musik':'Pilih foto',{class:'full'},wadah);
   const f=el('input','',{type:'file',accept:musik?'audio/*':'image/*'},lab),st=el('span','',{class:'soft',role:'status'},lab);
   if(banyak)f.multiple=true;
+  const lihat=el('div','',{class:'mini'},wadah);
+  const cek=()=>{lihat.textContent='';
+    for(const nilai of i.value.split('\n').map(x=>x.trim()).filter(Boolean)){
+      const m=el(musik?'audio':'img','',musik?{controls:'',preload:'metadata'}:{alt:''},lihat),info=el('span','',{class:'soft'},lihat);
+      m.onerror=()=>{m.remove();info.textContent=`Belum ditemukan: ${nilai}. Unggah dulu file-nya, atau periksa ejaan dan tautannya.`};
+      m.src=tautan(nilai)}};
+  i.addEventListener('change',cek);if(i.value)cek();
   f.onchange=async e=>{e.stopPropagation();
-    if(!CLOUD||!PRESET){st.textContent='Unggahan belum diaktifkan pemilik situs. Isi kolom di atas dengan tautan file.';return}
+    if(!CLOUD||!PRESET){
+      const nama=[...f.files].map(x=>x.name);if(!nama.length)return;
+      if(nama.some(n=>/[#?%]/.test(n))){st.textContent='Ganti nama file tanpa tanda #, ?, atau %, lalu pilih lagi.';return}
+      i.value=nama.join('\n');i.dispatchEvent(new Event('input',{bubbles:true}));
+      lihat.textContent='';
+      for(const x of f.files)el(musik?'audio':'img','',musik?{controls:'',src:URL.createObjectURL(x)}:{alt:'',src:URL.createObjectURL(x)},lihat);
+      st.textContent='Nama file terisi. Ini baru pratinjau di perangkat Anda: tamu belum bisa melihatnya sebelum file diunggah ke situs.';
+      const pemilik=location.hostname.match(/^(.+)\.github\.io$/),repo=location.pathname.split('/')[1];
+      if(pemilik&&repo)el('a','Unggah ke GitHub (pemilik situs)',{class:'btn',target:'_blank',rel:'noopener',href:`https://github.com/${pemilik[1]}/${repo}/upload/main`},lihat);
+      return}
     f.disabled=true;st.textContent='Mengunggah...';
     try{for(const file of f.files){
       if(file.size>10e6)throw Error('Ukuran file maksimal 10 MB.');
@@ -211,7 +228,7 @@ function unggah(k,i,wadah){
       if(!r.ok)throw Error('Unggahan ditolak. Periksa jenis dan ukuran file.');
       const url=(await r.json()).secure_url;i.value=banyak&&i.value?i.value+'\n'+url:url;
       i.dispatchEvent(new Event('input',{bubbles:true}))}
-      st.textContent='Berhasil diunggah.'}
+      st.textContent='Berhasil diunggah.';cek()}
     catch(x){st.textContent=x instanceof TypeError?'Gagal terhubung. Periksa koneksi lalu pilih file lagi.':x.message}
     f.disabled=false;f.value=''};
 }
